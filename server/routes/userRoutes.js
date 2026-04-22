@@ -6,8 +6,11 @@ import {
   getUsers,
   updateUser
 } from "../controllers/userController.js";
+import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
+
+router.use(requireAuth, requireRole("admin"));
 
 router.post("/", createUser);
 router.get("/", getUsers);

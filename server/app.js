@@ -3,6 +3,7 @@ import cors from "cors";
 import leadRoutes from "./routes/leadRoutes.js";
 import listingRoutes from "./routes/listingRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 
 export const createApp = () => {
   const app = express();
@@ -17,6 +18,7 @@ export const createApp = () => {
   app.use("/api/users", userRoutes);
   app.use("/api/listings", listingRoutes);
   app.use("/api/leads", leadRoutes);
+  app.use("/api/auth", authRoutes);
 
   return app;
 };

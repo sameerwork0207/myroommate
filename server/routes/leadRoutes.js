@@ -6,13 +6,14 @@ import {
   getLeads,
   updateLead
 } from "../controllers/leadController.js";
+import { requireAuth, requireRole } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
 router.post("/", createLead);
-router.get("/", getLeads);
-router.get("/:id", getLeadById);
-router.patch("/:id", updateLead);
-router.delete("/:id", deleteLead);
+router.get("/", requireAuth, requireRole("admin"), getLeads);
+router.get("/:id", requireAuth, requireRole("admin"), getLeadById);
+router.patch("/:id", requireAuth, requireRole("admin"), updateLead);
+router.delete("/:id", requireAuth, requireRole("admin"), deleteLead);
 
 export default router;

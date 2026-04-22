@@ -14,8 +14,21 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["student", "owner", "admin"],
+      enum: ["owner", "admin"],
       required: true
+    },
+    password: {
+      required: true,
+      type: String,
+      select: false // Exclude password from query results by default
+    },
+    resetPasswordToken: {
+      type: String,
+      select: false
+    },
+    resetPasswordExpiresAt: {
+      type: Date,
+      select: false
     }
   },
   {

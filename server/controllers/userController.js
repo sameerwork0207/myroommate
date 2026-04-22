@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
 import User from "../models/User.js";
+import { hashPassword, sanitizeUser } from "../utils/auth.js";
 
-const allowedRoles = ["student", "owner", "admin"];
+const allowedRoles = ["owner", "admin"];
 
 const buildUserPayload = (body) => {
   const payload = {};
@@ -18,12 +19,16 @@ const buildUserPayload = (body) => {
     payload.role = body.role;
   }
 
+  if (body.password !== undefined) {
+    payload.password = body.password;
+  }
+
   return payload;
 };
 
 const validateUserPayload = (payload, { requireCoreFields = false } = {}) => {
-  if (requireCoreFields && (!payload.name || !payload.phone || !payload.role)) {
-    return "name, phone, and role are required";
+  if (requireCoreFields && (!payload.name || !payload.phone || !payload.role || !payload.password)) {
+    return "name, phone, role, and password are required";
   }
 
   if (payload.name !== undefined && (!String(payload.name).trim())) {
@@ -36,6 +41,10 @@ const validateUserPayload = (payload, { requireCoreFields = false } = {}) => {
 
   if (payload.role !== undefined && !allowedRoles.includes(payload.role)) {
     return `role must be one of: ${allowedRoles.join(", ")}`;
+  }
+
+  if (payload.password !== undefined && String(payload.password).length < 6) {
+    return "password must be at least 6 characters long";
   }
 
   return null;
@@ -52,8 +61,17 @@ export const createUser = async (req, res) => {
       return res.status(400).json({ error: validationError });
     }
 
+    const existingUser = await User.findOne({ phone: payload.phone });
+
+    if (existingUser) {
+      return res.status(409).json({
+        error: "User with this phone already exists"
+      });
+    }
+
+    payload.password = await hashPassword(payload.password);
     const user = await User.create(payload);
-    res.status(201).json(user);
+    res.status(201).json(sanitizeUser(user));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -74,7 +92,7 @@ export const getUsers = async (req, res) => {
     }
 
     const users = await User.find(query).sort({ createdAt: -1 });
-    res.json(users);
+    res.json(users.map((user) => sanitizeUser(user)));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -94,7 +112,7 @@ export const getUserById = async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
 
-    res.json(user);
+    res.json(sanitizeUser(user));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -115,6 +133,20 @@ export const updateUser = async (req, res) => {
       return res.status(400).json({ error: validationError });
     }
 
+    if (payload.phone !== undefined) {
+      const existingUser = await User.findOne({ phone: payload.phone });
+
+      if (existingUser && String(existingUser._id) !== id) {
+        return res.status(409).json({
+          error: "User with this phone already exists"
+        });
+      }
+    }
+
+    if (payload.password !== undefined) {
+      payload.password = await hashPassword(payload.password);
+    }
+
     const user = await User.findByIdAndUpdate(id, payload, {
       new: true,
       runValidators: true
@@ -124,7 +156,7 @@ export const updateUser = async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
 
-    res.json(user);
+    res.json(sanitizeUser(user));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

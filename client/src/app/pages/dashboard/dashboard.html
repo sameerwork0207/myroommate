@@ -1,0 +1,65 @@
+<div class="container" style="padding: 2rem 1.5rem;">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+    <div>
+      <h1 class="page-title" style="margin-bottom: 0.5rem;">Owner Dashboard</h1>
+      <p style="color: var(--text-secondary); margin: 0;">Welcome, {{ user?.name }}</p>
+    </div>
+    <div style="display: flex; gap: 1rem;">
+      <a routerLink="/listing/new" class="btn btn-primary">
+        <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="margin-right: 0.5rem;">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+        </svg>
+        Add New Listing
+      </a>
+      <button (click)="logout()" class="btn" style="background: var(--danger-color); color: white;">Logout</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding: 1.5rem;">
+    <h2 style="margin-bottom: 1.5rem; font-size: 1.25rem;">My Listings</h2>
+
+    <div *ngIf="loading" style="text-align: center; padding: 2rem; color: var(--text-secondary);">
+      Loading...
+    </div>
+
+    <div *ngIf="error" style="color: var(--danger-color); text-align: center; padding: 1rem;">
+      {{ error }}
+    </div>
+
+    <div *ngIf="!loading && !error && listings.length === 0" style="text-align: center; padding: 3rem; border: 1px dashed var(--border-color); border-radius: var(--radius);">
+      <p style="color: var(--text-secondary); margin-bottom: 1rem;">No listings found yet.</p>
+      <a routerLink="/listing/new" class="btn btn-primary">Create Your First Listing</a>
+    </div>
+
+    <div *ngIf="!loading && !error && listings.length > 0" style="overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Location</th>
+            <th>Rent</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let listing of listings">
+            <td style="font-weight: 500;">{{ listing.title }}</td>
+            <td>{{ listing.location }}</td>
+            <td>Rs {{ listing.rent }}</td>
+            <td>
+              <span class="status-badge status-{{ listing.status }}">{{ listing.status }}</span>
+            </td>
+            <td>
+              <div class="flex-gap">
+                <a [routerLink]="['/listing', listing._id]" class="btn" style="background: var(--bg-color); border: 1px solid var(--border-color);">View</a>
+                <a [routerLink]="['/listing/edit', listing._id]" class="btn" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">Edit</a>
+                <button (click)="deleteListing(listing._id)" class="btn btn-danger">Delete</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

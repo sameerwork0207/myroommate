@@ -1,0 +1,81 @@
+<div class="container" style="padding: 2rem 1.5rem; max-width: 900px;">
+  <a routerLink="/" style="display: inline-flex; align-items: center; color: var(--text-secondary); margin-bottom: 1.5rem;">
+    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="margin-right: 0.5rem;">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+    </svg>
+    Back to Listings
+  </a>
+
+  <div *ngIf="loading" style="text-align: center; padding: 4rem; color: var(--text-secondary);">
+    Loading details...
+  </div>
+
+  <div *ngIf="error" style="color: var(--danger-color); text-align: center; padding: 2rem;">
+    {{ error }}
+  </div>
+
+  <div *ngIf="listing && !loading" class="card" style="padding: 2rem;">
+    <div style="display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start;">
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+          <h1 style="font-size: 2rem; font-weight: 700; margin: 0;">{{ listing.title }}</h1>
+          <span class="status-badge status-{{ listing.status }}">{{ listing.status }}</span>
+        </div>
+
+        <div style="color: var(--text-secondary); margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem; font-size: 1.125rem;">
+          <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+          </svg>
+          {{ listing.location }}
+        </div>
+
+        <div style="font-size: 2rem; font-weight: 700; color: var(--primary-color); margin-bottom: 2rem;">
+          Rs {{ listing.rent }}<span style="font-size: 1rem; color: var(--text-secondary); font-weight: normal;"> / month</span>
+        </div>
+
+        <h3 style="margin-bottom: 1rem; font-size: 1.25rem;" *ngIf="listing.amenities?.length">Amenities</h3>
+        <div class="flex-gap" style="margin-bottom: 2.5rem;" *ngIf="listing.amenities?.length">
+          <span *ngFor="let amenity of listing.amenities" class="badge-outline" style="font-size: 0.875rem; padding: 0.5rem 1rem;">
+            {{ amenity }}
+          </span>
+        </div>
+      </div>
+
+      <div style="background: var(--bg-color); padding: 1.5rem; border-radius: var(--radius); border: 1px solid var(--border-color); align-self: start;">
+        <h3 style="margin-bottom: 1rem; font-size: 1.125rem;">Send an Inquiry</h3>
+        <p style="font-size: 0.95rem; color: var(--text-secondary); margin-bottom: 1rem;">
+          Students do not need an account. Submit your details and the admin team will manage the lead.
+        </p>
+
+        <div *ngIf="inquiryMessage" style="color: var(--success-color); background: #d1fae5; padding: 1rem; border-radius: var(--radius); margin-bottom: 1rem;">
+          {{ inquiryMessage }}
+        </div>
+
+        <form (ngSubmit)="handleInquiry()">
+          <div class="form-group">
+            <label class="form-label">Your Name</label>
+            <input type="text" name="name" class="form-input" [(ngModel)]="inquiry.name" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Phone Number</label>
+            <input type="text" name="phone" class="form-input" [(ngModel)]="inquiry.phone" required>
+          </div>
+
+          <button
+            type="submit"
+            class="btn btn-primary"
+            style="width: 100%; padding: 1rem; font-size: 1rem; margin-bottom: 1rem;"
+            [disabled]="inquiryLoading || listing.status !== 'approved'">
+            {{ inquiryLoading ? 'Submitting...' : 'Submit Inquiry' }}
+          </button>
+        </form>
+
+        <p style="font-size: 0.875rem; color: var(--text-secondary); text-align: center;">
+          This platform is for admin-controlled lead generation, not direct booking or direct owner contact.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>

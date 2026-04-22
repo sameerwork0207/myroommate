@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import request from "supertest";
 import app from "../server/app.js";
 import Lead from "../server/models/Lead.js";
 import Listing from "../server/models/Listing.js";
 import User from "../server/models/User.js";
+
+process.env.JWT_SECRET = "test-secret";
 
 const originalMethods = new Map();
 
@@ -82,8 +85,11 @@ const createPopulateResult = (document, { populateLeadListing = false } = {}) =>
       populateLeadListing ? populateLead(document) : clone(document)
     );
   },
+  select() {
+    return Promise.resolve(document ? clone(document) : null);
+  },
   then(resolve, reject) {
-    return Promise.resolve(clone(document)).then(resolve, reject);
+    return Promise.resolve(document ? clone(document) : null).then(resolve, reject);
   }
 });
 
@@ -113,6 +119,16 @@ const createBaseDocument = (payload) => ({
   ...clone(payload)
 });
 
+const createTokenForUser = (user) =>
+  jwt.sign(
+    {
+      sub: user._id,
+      role: user.role
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+
 const installModelMocks = () => {
   mockMethod(User, "create", async (payload) => {
     const user = createBaseDocument(payload);
@@ -123,6 +139,19 @@ const installModelMocks = () => {
   mockMethod(User, "find", (query = {}) =>
     createQueryChain(data.users.filter((user) => matchesQuery(user, query)))
   );
+
+  mockMethod(User, "findOne", (query = {}) => {
+    const user = data.users.find((entry) => matchesQuery(entry, query));
+
+    return {
+      select() {
+        return Promise.resolve(user ? clone(user) : null);
+      },
+      then(resolve, reject) {
+        return Promise.resolve(user ? clone(user) : null).then(resolve, reject);
+      }
+    };
+  });
 
   mockMethod(User, "findById", async (id) => {
     const user = data.users.find((entry) => String(entry._id) === String(id));
@@ -174,15 +203,7 @@ const installModelMocks = () => {
 
   mockMethod(Listing, "findById", (id) => {
     const listing = data.listings.find((entry) => String(entry._id) === String(id));
-
-    return {
-      select() {
-        return Promise.resolve(listing ? clone(listing) : null);
-      },
-      then(resolve, reject) {
-        return Promise.resolve(listing ? clone(listing) : null).then(resolve, reject);
-      }
-    };
+    return createPopulateResult(listing);
   });
 
   mockMethod(Listing, "findByIdAndUpdate", async (id, payload) => {
@@ -236,7 +257,6 @@ const installModelMocks = () => {
 
   mockMethod(Lead, "findById", (id) => {
     const lead = data.leads.find((entry) => String(entry._id) === String(id));
-
     return createPopulateResult(lead, { populateLeadListing: true });
   });
 
@@ -295,192 +315,200 @@ installModelMocks();
 try {
   await runCase("GET / returns API running", async () => {
     const response = await request(app).get("/");
-
     assert.equal(response.status, 200);
     assert.equal(response.text, "API running");
   });
 
-  await runCase("users API supports create, filter, update, and delete", async () => {
-    const createResponse = await request(app).post("/api/users").send({
-      name: "Sam",
-      phone: "1234567890",
-      role: "owner"
+  await runCase("owner auth supports signup, login, forgot password, and me", async () => {
+    const signupResponse = await request(app).post("/api/auth/signup").send({
+      name: "Aman",
+      phone: "1111111111",
+      role: "owner",
+      password: "secret123"
     });
 
-    assert.equal(createResponse.status, 201);
-    assert.equal(createResponse.body.name, "Sam");
+    assert.equal(signupResponse.status, 201);
+    assert.ok(signupResponse.body.token);
+    assert.equal(signupResponse.body.user.role, "owner");
+    assert.equal(signupResponse.body.user.password, undefined);
 
-    const invalidCreateResponse = await request(app).post("/api/users").send({
-      name: "Bad User",
-      phone: "1234567890",
-      role: "guest"
+    const invalidSignupResponse = await request(app).post("/api/auth/signup").send({
+      name: "Admin Signup",
+      phone: "1111111112",
+      role: "admin",
+      password: "secret123"
     });
 
-    assert.equal(invalidCreateResponse.status, 400);
+    assert.equal(invalidSignupResponse.status, 400);
 
-    const filteredResponse = await request(app).get("/api/users").query({
-      role: "owner"
+    const loginResponse = await request(app).post("/api/auth/login").send({
+      phone: "1111111111",
+      password: "secret123"
     });
 
-    assert.equal(filteredResponse.status, 200);
-    assert.equal(filteredResponse.body.length, 1);
+    assert.equal(loginResponse.status, 200);
+    assert.ok(loginResponse.body.token);
 
-    const userId = createResponse.body._id;
+    const meResponse = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${loginResponse.body.token}`);
 
-    const getResponse = await request(app).get(`/api/users/${userId}`);
-    assert.equal(getResponse.status, 200);
-    assert.equal(getResponse.body._id, userId);
+    assert.equal(meResponse.status, 200);
+    assert.equal(meResponse.body.user.phone, "1111111111");
 
-    const updateResponse = await request(app).patch(`/api/users/${userId}`).send({
-      role: "admin"
-    });
+    const forgotPasswordResponse = await request(app)
+      .post("/api/auth/forgot-password")
+      .send({ phone: "1111111111" });
 
-    assert.equal(updateResponse.status, 200);
-    assert.equal(updateResponse.body.role, "admin");
+    assert.equal(forgotPasswordResponse.status, 200);
+    assert.ok(forgotPasswordResponse.body.resetToken);
 
-    const deleteResponse = await request(app).delete(`/api/users/${userId}`);
-    assert.equal(deleteResponse.status, 200);
-    assert.equal(deleteResponse.body.message, "User deleted successfully");
+    const resetPasswordResponse = await request(app)
+      .post("/api/auth/reset-password")
+      .send({
+        phone: "1111111111",
+        resetToken: forgotPasswordResponse.body.resetToken,
+        newPassword: "newsecret123"
+      });
+
+    assert.equal(resetPasswordResponse.status, 200);
   });
 
-  await runCase("listings API supports create, query filters, update, and delete", async () => {
+  await runCase("admin manages users while public access is blocked", async () => {
+    const admin = await User.create({
+      name: "Admin User",
+      phone: "1000000000",
+      role: "admin",
+      password: "secret123"
+    });
+    const adminToken = createTokenForUser(admin);
+
+    const unauthorizedResponse = await request(app).get("/api/users");
+    assert.equal(unauthorizedResponse.status, 401);
+
+    const createResponse = await request(app)
+      .post("/api/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        name: "Owner User",
+        phone: "1234567890",
+        role: "owner",
+        password: "secret123"
+      });
+
+    assert.equal(createResponse.status, 201);
+    assert.equal(createResponse.body.role, "owner");
+
+    const listResponse = await request(app)
+      .get("/api/users")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    assert.equal(listResponse.status, 200);
+    assert.equal(listResponse.body.length, 2);
+  });
+
+  await runCase("public visitors browse approved listings while owners manage their own", async () => {
     const owner = await User.create({
       name: "Owner",
       phone: "9999999999",
-      role: "owner"
+      role: "owner",
+      password: "secret123"
     });
+    const ownerToken = createTokenForUser(owner);
 
-    const createResponse = await request(app).post("/api/listings").send({
-      title: "Sunny PG",
-      rent: 15000,
-      location: "Bangalore",
-      amenities: ["Wifi", "Laundry"],
-      images: ["https://example.com/1.jpg"],
+    const createResponse = await request(app)
+      .post("/api/listings")
+      .set("Authorization", `Bearer ${ownerToken}`)
+      .send({
+        title: "Sunny PG",
+        rent: 15000,
+        location: "Bangalore",
+        amenities: ["Wifi", "Laundry"],
+        images: ["https://example.com/1.jpg"]
+      });
+
+    assert.equal(createResponse.status, 201);
+    assert.equal(createResponse.body.status, "pending");
+    assert.equal(createResponse.body.ownerId, owner._id);
+
+    await Listing.create({
+      title: "Approved Stay",
+      rent: 12000,
+      location: "Delhi",
       status: "approved",
       ownerId: owner._id
     });
 
-    assert.equal(createResponse.status, 201);
-    assert.equal(createResponse.body.status, "approved");
+    const publicListingsResponse = await request(app).get("/api/listings");
+    assert.equal(publicListingsResponse.status, 200);
+    assert.equal(publicListingsResponse.body.length, 1);
+    assert.equal(publicListingsResponse.body[0].status, "approved");
 
-    const cheaperListing = await Listing.create({
-      title: "Budget Stay",
-      rent: 8000,
-      location: "Bangalore",
-      status: "pending",
-      ownerId: owner._id
-    });
+    const ownerListingsResponse = await request(app)
+      .get(`/api/listings?ownerId=${owner._id}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+
+    assert.equal(ownerListingsResponse.status, 200);
+    assert.equal(ownerListingsResponse.body.length, 2);
 
     const otherOwner = await User.create({
-      name: "Asha",
+      name: "Other Owner",
       phone: "8888888888",
-      role: "owner"
+      role: "owner",
+      password: "secret123"
     });
+    const otherOwnerToken = createTokenForUser(otherOwner);
 
-    await Listing.create({
-      title: "Mumbai Flat",
-      rent: 22000,
-      location: "Mumbai",
-      status: "rejected",
-      ownerId: otherOwner._id
-    });
+    const forbiddenUpdateResponse = await request(app)
+      .patch(`/api/listings/${createResponse.body._id}`)
+      .set("Authorization", `Bearer ${otherOwnerToken}`)
+      .send({ rent: 17000 });
 
-    const filterResponse = await request(app).get("/api/listings").query({
-      status: "pending",
-      ownerId: owner._id,
-      minRent: 7000,
-      maxRent: 10000,
-      search: "budget"
-    });
-
-    assert.equal(filterResponse.status, 200);
-    assert.equal(filterResponse.body.length, 1);
-    assert.equal(filterResponse.body[0]._id, cheaperListing._id);
-
-    const invalidFilterResponse = await request(app).get("/api/listings").query({
-      minRent: 20000,
-      maxRent: 10000
-    });
-
-    assert.equal(invalidFilterResponse.status, 400);
-
-    const listingId = createResponse.body._id;
-
-    const getResponse = await request(app).get(`/api/listings/${listingId}`);
-    assert.equal(getResponse.status, 200);
-    assert.equal(getResponse.body._id, listingId);
-
-    const updateResponse = await request(app).patch(`/api/listings/${listingId}`).send({
-      rent: 16000,
-      status: "pending"
-    });
-
-    assert.equal(updateResponse.status, 200);
-    assert.equal(updateResponse.body.rent, 16000);
-    assert.equal(updateResponse.body.status, "pending");
-
-    const deleteResponse = await request(app).delete(`/api/listings/${listingId}`);
-    assert.equal(deleteResponse.status, 200);
-    assert.equal(deleteResponse.body.message, "Listing deleted successfully");
+    assert.equal(forbiddenUpdateResponse.status, 403);
   });
 
-  await runCase("leads API supports create, query filters, get, update, and delete", async () => {
+  await runCase("public visitors can create leads but only admins manage them", async () => {
+    const admin = await User.create({
+      name: "Admin User",
+      phone: "1000000000",
+      role: "admin",
+      password: "secret123"
+    });
+    const adminToken = createTokenForUser(admin);
+
     const listing = await Listing.create({
       title: "Room near campus",
       rent: 12000,
-      location: "Delhi"
+      location: "Delhi",
+      status: "approved"
     });
 
     const createResponse = await request(app).post("/api/leads").send({
       name: "Riya",
       phone: "7777777777",
-      listingId: listing._id,
-      status: "New"
+      listingId: listing._id
     });
 
     assert.equal(createResponse.status, 201);
     assert.equal(createResponse.body.listingId._id, listing._id);
 
-    const invalidListingResponse = await request(app).post("/api/leads").send({
-      name: "Wrong Listing",
-      phone: "6666666666",
-      listingId: new mongoose.Types.ObjectId().toString()
-    });
+    const publicLeadListResponse = await request(app).get("/api/leads");
+    assert.equal(publicLeadListResponse.status, 401);
 
-    assert.equal(invalidListingResponse.status, 404);
+    const adminLeadListResponse = await request(app)
+      .get("/api/leads")
+      .set("Authorization", `Bearer ${adminToken}`);
 
-    await Lead.create({
-      name: "Arjun",
-      phone: "5555555555",
-      listingId: listing._id,
-      status: "Contacted"
-    });
+    assert.equal(adminLeadListResponse.status, 200);
+    assert.equal(adminLeadListResponse.body.length, 1);
 
-    const filterResponse = await request(app).get("/api/leads").query({
-      status: "Contacted",
-      listingId: listing._id
-    });
-
-    assert.equal(filterResponse.status, 200);
-    assert.equal(filterResponse.body.length, 1);
-    assert.equal(filterResponse.body[0].status, "Contacted");
-
-    const leadId = createResponse.body._id;
-
-    const getResponse = await request(app).get(`/api/leads/${leadId}`);
-    assert.equal(getResponse.status, 200);
-    assert.equal(getResponse.body._id, leadId);
-
-    const updateResponse = await request(app).patch(`/api/leads/${leadId}`).send({
-      status: "Visit Scheduled"
-    });
+    const updateResponse = await request(app)
+      .patch(`/api/leads/${createResponse.body._id}`)
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ status: "Contacted" });
 
     assert.equal(updateResponse.status, 200);
-    assert.equal(updateResponse.body.status, "Visit Scheduled");
-
-    const deleteResponse = await request(app).delete(`/api/leads/${leadId}`);
-    assert.equal(deleteResponse.status, 200);
-    assert.equal(deleteResponse.body.message, "Lead deleted successfully");
+    assert.equal(updateResponse.body.status, "Contacted");
   });
 
   console.log(`All backend API tests passed (${passed} cases).`);

@@ -1,5 +1,8 @@
 import mongoose from "mongoose";
+import jwt from "jsonwebtoken";
 import Listing from "../models/Listing.js";
+import User from "../models/User.js";
+import { getJwtSecret } from "../utils/auth.js";
 
 const allowedListingStatuses = ["pending", "approved", "rejected"];
 
@@ -12,6 +15,22 @@ const sanitizeStringArray = (value) => {
     .filter((item) => typeof item === "string")
     .map((item) => item.trim())
     .filter(Boolean);
+};
+
+const getAuthorizedUser = async (req) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return null;
+  }
+
+  try {
+    const token = authHeader.split(" ")[1];
+    const payload = jwt.verify(token, getJwtSecret());
+    return await User.findById(payload.sub);
+  } catch {
+    return null;
+  }
 };
 
 const buildListingPayload = (body) => {
@@ -85,6 +104,13 @@ const validateListingPayload = (payload, { requireCoreFields = false } = {}) => 
 export const createListing = async (req, res) => {
   try {
     const payload = buildListingPayload(req.body);
+    const ownerId = req.user?.role === "owner" ? req.user._id : payload.ownerId;
+
+    payload.ownerId = ownerId;
+    if (req.user?.role === "owner") {
+      payload.status = "pending";
+    }
+
     const validationError = validateListingPayload(payload, {
       requireCoreFields: true
     });
@@ -109,7 +135,10 @@ export const createListing = async (req, res) => {
 export const getListings = async (req, res) => {
   try {
     const { status, ownerId, minRent, maxRent, search } = req.query;
-    const query = {};
+    const authorizedUser = await getAuthorizedUser(req);
+    const query = {
+      status: "approved"
+    };
 
     if (status !== undefined) {
       if (!allowedListingStatuses.includes(status)) {
@@ -128,7 +157,24 @@ export const getListings = async (req, res) => {
         });
       }
 
+      if (!authorizedUser) {
+        return res.status(401).json({
+          error: "Authentication required to view owner listings"
+        });
+      }
+
+      if (authorizedUser.role !== "admin" && String(authorizedUser._id) !== String(ownerId)) {
+        return res.status(403).json({
+          error: "You can only view your own listings"
+        });
+      }
+
       query.ownerId = ownerId;
+      delete query.status;
+    }
+
+    if (ownerId === undefined && status === undefined && authorizedUser?.role === "admin") {
+      delete query.status;
     }
 
     if (minRent !== undefined || maxRent !== undefined) {
@@ -173,7 +219,8 @@ export const getListings = async (req, res) => {
       const safeSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       query.$or = [
         { title: { $regex: safeSearch, $options: "i" } },
-        { location: { $regex: safeSearch, $options: "i" } }
+        { location: { $regex: safeSearch, $options: "i" } },
+        { amenities: { $regex: safeSearch, $options: "i" } }
       ];
     }
 
@@ -200,6 +247,24 @@ export const getListingById = async (req, res) => {
       return res.status(404).json({
         error: "Listing not found"
       });
+    }
+
+    if (listing.status !== "approved") {
+      const user = await getAuthorizedUser(req);
+
+      if (!user) {
+        return res.status(404).json({
+          error: "Listing not found"
+        });
+      }
+
+      if (user.role !== "admin" && String(listing.ownerId) !== String(user._id)) {
+        return res.status(404).json({
+          error: "Listing not found"
+        });
+      }
+
+      return res.json(listing);
     }
 
     res.json(listing);
