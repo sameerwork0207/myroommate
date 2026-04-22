@@ -1,86 +1,109 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ApiService } from '../../services/api.service';
+import { apiService } from '../../services/api.ts';
 
-@Component({
-  selector: 'app-listing-form',
-  imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './listing-form.html',
-  styleUrl: './listing-form.css'
-})
-export class ListingFormComponent implements OnInit {
-  isEditMode = false;
-  listingId: string | null = null;
-  loading = false;
-  error = '';
+class ListingForm {
+  constructor() {
+    this.isEditMode = false;
+    this.listingId = null;
+    this.loading = false;
+    this.error = '';
+    this.formData = {
+      title: '',
+      rent: '',
+      location: '',
+      amenities: '',
+      images: ''
+    };
+    this.init();
+  }
 
-  formData = {
-    title: '',
-    rent: '',
-    location: '',
-    amenities: '',
-    images: ''
-  };
-
-  private api = inject(ApiService);
-  private router = inject(Router);
-  private route = inject(ActivatedRoute);
-
-  ngOnInit() {
-    this.listingId = this.route.snapshot.paramMap.get('id');
+  async init() {
+    const urlParams = new URLSearchParams(window.location.search);
+    this.listingId = window.location.pathname.match(/edit\/([^\/]+)/) ? window.location.pathname.match(/edit\/([^\/]+)/)[1] : null;
+    
     if (this.listingId) {
       this.isEditMode = true;
       this.fetchListing();
     }
+    
+    this.setupEventListeners();
   }
 
-  fetchListing() {
-    this.loading = true;
-    this.api.get<any>(`/listings/${this.listingId}`).subscribe({
-      next: (data) => {
-        this.formData = {
-          title: data.title,
-          rent: data.rent,
-          location: data.location || '',
-          amenities: data.amenities ? data.amenities.join(', ') : '',
-          images: data.images ? data.images.join(', ') : ''
-        };
-        this.loading = false;
-      },
-      error: () => {
-        this.error = 'Failed to load listing';
-        this.loading = false;
-      }
+  setupEventListeners() {
+    const form = document.querySelector('form');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.handleSubmit();
     });
   }
 
-  handleSubmit() {
+  async fetchListing() {
+    this.loading = true;
+    try {
+      const res = await apiService.get(`/listings/${this.listingId}`);
+      this.formData = {
+        title: res.title,
+        rent: res.rent,
+        location: res.location || '',
+        amenities: res.amenities ? res.amenities.join(', ') : '',
+        images: res.images ? res.images.join(', ') : ''
+      };
+      this.populateForm();
+    } catch (err) {
+      this.error = 'Failed to load listing';
+      this.showError();
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  populateForm() {
+    document.querySelector('input[name="title"]').value = this.formData.title;
+    document.querySelector('input[name="rent"]').value = this.formData.rent;
+    document.querySelector('input[name="location"]').value = this.formData.location;
+    document.querySelector('input[name="amenities"]').value = this.formData.amenities;
+    document.querySelector('input[name="images"]').value = this.formData.images;
+  }
+
+  async handleSubmit() {
     this.loading = true;
     this.error = '';
+
+    this.formData.title = document.querySelector('input[name="title"]').value;
+    this.formData.rent = document.querySelector('input[name="rent"]').value;
+    this.formData.location = document.querySelector('input[name="location"]').value;
+    this.formData.amenities = document.querySelector('input[name="amenities"]').value;
+    this.formData.images = document.querySelector('input[name="images"]').value;
 
     const payload = {
       title: this.formData.title,
       rent: Number(this.formData.rent),
       location: this.formData.location,
-      amenities: this.formData.amenities.split(',').map((a) => a.trim()).filter((a) => a),
-      images: this.formData.images.split(',').map((a) => a.trim()).filter((a) => a)
+      amenities: this.formData.amenities.split(',').map(a => a.trim()).filter(a => a),
+      images: this.formData.images.split(',').map(a => a.trim()).filter(a => a)
     };
 
-    const request = this.isEditMode
-      ? this.api.patch(`/listings/${this.listingId}`, payload)
-      : this.api.post('/listings', payload);
-
-    request.subscribe({
-      next: () => {
-        this.loading = false;
-        this.router.navigate(['/dashboard']);
-      },
-      error: (err: any) => {
-        this.error = err.error?.error || 'Failed to save listing';
-        this.loading = false;
+    try {
+      if (this.isEditMode) {
+        await apiService.patch(`/listings/${this.listingId}`, payload);
+      } else {
+        await apiService.post('/listings', payload);
       }
-    });
+      window.location.href = '/dashboard';
+    } catch (err) {
+      this.error = 'Failed to save listing';
+      this.showError();
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  showError() {
+    const errorDiv = document.querySelector('[role="alert"]');
+    if (errorDiv) {
+      errorDiv.textContent = this.error;
+      errorDiv.style.display = 'block';
+    }
   }
 }
+
+export const listingForm = new ListingForm();

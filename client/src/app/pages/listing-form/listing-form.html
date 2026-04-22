@@ -1,47 +1,39 @@
-<div class="container" style="padding: 2rem 1.5rem; max-width: 800px;">
-  <div class="card" style="padding: 2rem;">
-    <h1 class="page-title" style="margin-bottom: 2rem;">{{ isEditMode ? 'Edit Listing' : 'Create New Listing' }}</h1>
+<div class="form-container">
+  <div class="form-card">
+    <h1 id="formTitle">Create New Listing</h1>
 
-    <div *ngIf="error" style="color: var(--danger-color); margin-bottom: 1rem; padding: 1rem; background: #fee2e2; border-radius: var(--radius);">
-      {{ error }}
-    </div>
+    <div id="error" role="alert" class="error-message"></div>
 
-    <form (ngSubmit)="handleSubmit()" *ngIf="!loading || isEditMode">
+    <form>
       <div class="form-group">
-        <label class="form-label">Title</label>
-        <input type="text" name="title" class="form-input" [(ngModel)]="formData.title" required placeholder="e.g. Budget PG near University">
+        <label>Title</label>
+        <input type="text" name="title" required>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Rent (Rs / month)</label>
-        <input type="number" name="rent" class="form-input" [(ngModel)]="formData.rent" required min="0">
+        <label>Rent (Rs / month)</label>
+        <input type="number" name="rent" required min="0">
       </div>
 
       <div class="form-group">
-        <label class="form-label">Location</label>
-        <input type="text" name="location" class="form-input" [(ngModel)]="formData.location" required placeholder="e.g. Koramangala, Bangalore">
+        <label>Location</label>
+        <input type="text" name="location" required>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Amenities (comma separated)</label>
-        <input type="text" name="amenities" class="form-input" [(ngModel)]="formData.amenities" placeholder="WiFi, Laundry, Power Backup">
+        <label>Amenities (comma separated)</label>
+        <input type="text" name="amenities" placeholder="WiFi, Laundry, Power Backup">
       </div>
 
       <div class="form-group">
-        <label class="form-label">Image URLs (comma separated)</label>
-        <input type="text" name="images" class="form-input" [(ngModel)]="formData.images" placeholder="https://example.com/room1.jpg, https://example.com/room2.jpg">
+        <label>Image URLs (comma separated)</label>
+        <input type="text" name="images" placeholder="https://example.com/room1.jpg">
       </div>
 
-      <div style="display: flex; gap: 1rem; margin-top: 2rem;">
-        <button type="submit" class="btn btn-primary" [disabled]="loading">
-          {{ loading ? 'Saving...' : (isEditMode ? 'Update Listing' : 'Submit Listing') }}
-        </button>
-        <a routerLink="/dashboard" class="btn" style="background: var(--bg-color); border: 1px solid var(--border-color);">Cancel</a>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="submitBtn">Submit Listing</button>
+        <a href="/dashboard" class="btn btn-secondary">Cancel</a>
       </div>
     </form>
-
-    <div *ngIf="loading && !isEditMode" style="text-align: center; padding: 2rem; color: var(--text-secondary);">
-      Saving...
-    </div>
   </div>
 </div>

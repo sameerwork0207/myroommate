@@ -1,42 +1,60 @@
-import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { ApiService } from '../../services/api.service';
+import { apiService } from '../../services/api.ts';
 
-@Component({
-  selector: 'app-forgot-password',
-  imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './forgot-password.html',
-  styleUrl: './forgot-password.css'
-})
-export class ForgotPasswordComponent {
-  phone = '';
-  message = '';
-  error = '';
-  loading = false;
+class ForgotPassword {
+  constructor() {
+    this.phone = '';
+    this.message = '';
+    this.error = '';
+    this.loading = false;
+    this.setupListeners();
+  }
 
-  private api = inject(ApiService);
+  setupListeners() {
+    const form = document.querySelector('form');
+    if (form) {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.handleSubmit();
+      });
+    }
+  }
 
-  handleSubmit() {
+  async handleSubmit() {
     this.message = '';
     this.error = '';
     this.loading = true;
+    this.phone = document.querySelector('input[name="phone"]')?.value || '';
 
-    this.api.post<{message: string, resetToken?: string}>('/auth/forgot-password', { phone: this.phone })
-      .subscribe({
-        next: (res) => {
-          this.loading = false;
-          this.message = res.message;
-          // In dev mode, display token since no SMS is set up
-          if (res.resetToken) {
-             this.message += ` (Dev Token: ${res.resetToken})`;
-          }
-        },
-        error: (err) => {
-          this.loading = false;
-          this.error = err.error?.error || 'Failed to process request';
-        }
-      });
+    try {
+      const res = await apiService.post('/auth/forgot-password', { phone: this.phone });
+      this.loading = false;
+      this.message = res.message;
+      if (res.resetToken) {
+        this.message += ` (Dev Token: ${res.resetToken})`;
+      }
+      this.showMessage();
+    } catch (err) {
+      this.loading = false;
+      this.error = err?.error || 'Failed to process request';
+      this.showError();
+    }
+  }
+
+  showMessage() {
+    const msgDiv = document.querySelector('.message');
+    if (msgDiv) {
+      msgDiv.textContent = this.message;
+      msgDiv.style.display = 'block';
+    }
+  }
+
+  showError() {
+    const errorDiv = document.querySelector('.error-message');
+    if (errorDiv) {
+      errorDiv.textContent = this.error;
+      errorDiv.style.display = 'block';
+    }
   }
 }
+
+export const forgotPassword = new ForgotPassword();

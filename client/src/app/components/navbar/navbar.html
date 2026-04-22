@@ -1,18 +1,1 @@
-<nav class="navbar">
-  <div class="container">
-    <a routerLink="/" class="nav-brand">MyRoommate</a>
-    <div class="nav-links">
-      <a routerLink="/" class="nav-link">Browse Listings</a>
-      
-      <ng-container *ngIf="user; else notLoggedIn">
-        <a [routerLink]="user?.role === 'admin' ? '/admin-dashboard' : '/dashboard'" class="nav-link">{{ user?.role === 'admin' ? 'Admin Dashboard' : 'Dashboard' }}</a>
-        <span style="color: var(--text-secondary);">({{ user?.role }})</span>
-        <button (click)="logout()" class="btn btn-primary" style="margin-left: 1rem">Logout</button>
-      </ng-container>
-
-      <ng-template #notLoggedIn>
-        <a routerLink="/login" class="btn btn-primary">Login</a>
-      </ng-template>
-    </div>
-  </div>
-</nav>
+<nav class="navbar"></nav>

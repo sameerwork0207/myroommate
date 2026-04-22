@@ -1,13 +1,13 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { NavbarComponent } from './components/navbar/navbar';
+import { navbar } from './components/navbar/navbar.ts';
 
-@Component({
-  selector: 'app-root',
-  imports: [RouterOutlet, NavbarComponent],
-  templateUrl: './app.html',
-  styleUrl: './app.css'
-})
-export class App {
-  protected readonly title = signal('client');
+class App {
+  constructor() {
+    this.init();
+  }
+
+  init() {
+    // App is initialized - navbar is auto-rendered by navbar.ts
+  }
 }
+
+export const app = new App();

@@ -1,25 +1,45 @@
-import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { AuthService } from '../../services/auth.service';
-import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { authService } from '../../services/auth.ts';
 
-@Component({
-  selector: 'app-navbar',
-  imports: [RouterLink, CommonModule],
-  templateUrl: './navbar.html',
-  styleUrl: './navbar.css'
-})
-export class NavbarComponent {
-  authService = inject(AuthService);
-  private router = inject(Router);
-
-  get user() {
-    return this.authService.user();
+class Navbar {
+  constructor() {
+    this.user = authService.getUser();
+    this.setupNavbar();
+    this.setupListeners();
   }
 
-  logout() {
-    this.authService.logout();
-    this.router.navigate(['/']);
+  setupNavbar() {
+    const nav = document.querySelector('nav');
+    if (this.user) {
+      const dashboard = this.user.role === 'admin' ? '/admin-dashboard' : '/dashboard';
+      nav.innerHTML = `
+        <div class="nav-brand">MyRoommate</div>
+        <div class="nav-links">
+          <a href="/">Browse Listings</a>
+          <a href="${dashboard}">${this.user.role === 'admin' ? 'Admin Dashboard' : 'Dashboard'}</a>
+          <span class="nav-user">(${this.user.role})</span>
+          <button class="logout-btn">Logout</button>
+        </div>
+      `;
+    } else {
+      nav.innerHTML = `
+        <div class="nav-brand">MyRoommate</div>
+        <div class="nav-links">
+          <a href="/">Browse Listings</a>
+          <a href="/login" class="btn btn-primary">Login</a>
+        </div>
+      `;
+    }
+  }
+
+  setupListeners() {
+    const logoutBtn = document.querySelector('.logout-btn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        authService.logout();
+        window.location.href = '/';
+      });
+    }
   }
 }
+
+export const navbar = new Navbar();

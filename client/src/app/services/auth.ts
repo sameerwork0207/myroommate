@@ -1,60 +1,48 @@
-import { Injectable, signal } from '@angular/core';
-
-@Injectable({
-  providedIn: 'root',
-})
-export class Auth {
-  private readonly TOKEN_KEY = 'token';
-  private readonly USER_KEY = 'user';
-
-  user = signal<any>(null);
-
+class Auth {
   constructor() {
+    this.TOKEN_KEY = 'token';
+    this.USER_KEY = 'user';
+    this.user = null;
     this.loadUser();
   }
 
-  setToken(token: string) {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(this.TOKEN_KEY, token);
-    }
+  setToken(token) {
+    localStorage.setItem(this.TOKEN_KEY, token);
   }
 
-  getToken(): string | null {
-    if (typeof localStorage !== 'undefined') {
-      return localStorage.getItem(this.TOKEN_KEY);
-    }
-    return null;
+  getToken() {
+    return localStorage.getItem(this.TOKEN_KEY) || null;
   }
 
-  setUser(user: any) {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(this.USER_KEY, JSON.stringify(user));
-    }
-    this.user.set(user);
+  setUser(user) {
+    localStorage.setItem(this.USER_KEY, JSON.stringify(user));
+    this.user = user;
+  }
+
+  getUser() {
+    return this.user;
   }
 
   loadUser() {
-    if (typeof localStorage !== 'undefined') {
-      const userJson = localStorage.getItem(this.USER_KEY);
-      if (userJson) {
-        try {
-          this.user.set(JSON.parse(userJson));
-        } catch (e) {
-          this.logout();
-        }
+    const userJson = localStorage.getItem(this.USER_KEY);
+    if (userJson) {
+      try {
+        this.user = JSON.parse(userJson);
+      } catch (e) {
+        this.logout();
       }
     }
   }
 
-  isAuthenticated(): boolean {
+  isAuthenticated() {
     return !!this.getToken();
   }
 
   logout() {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem(this.TOKEN_KEY);
-      localStorage.removeItem(this.USER_KEY);
-    }
-    this.user.set(null);
+    localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    this.user = null;
   }
 }
+
+export const authService = new Auth();

@@ -1,27 +1,46 @@
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../environments/environment';
-
-@Injectable({
-  providedIn: 'root',
-})
-export class Api {
-  private http = inject(HttpClient);
-  private apiUrl = environment.apiUrl;
-
-  get<T>(endpoint: string) {
-    return this.http.get<T>(`${this.apiUrl}${endpoint}`);
+class Api {
+  constructor() {
+    this.apiUrl = 'http://localhost:5000/api';
   }
 
-  post<T>(endpoint: string, data: any) {
-    return this.http.post<T>(`${this.apiUrl}${endpoint}`, data);
+  get(endpoint) {
+    return fetch(`${this.apiUrl}${endpoint}`, {
+      headers: { 'Authorization': `Bearer ${this.getToken()}` }
+    }).then(res => res.json());
   }
 
-  patch<T>(endpoint: string, data: any) {
-    return this.http.patch<T>(`${this.apiUrl}${endpoint}`, data);
+  post(endpoint, data) {
+    return fetch(`${this.apiUrl}${endpoint}`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.getToken()}`
+      },
+      body: JSON.stringify(data)
+    }).then(res => res.json());
   }
 
-  delete<T>(endpoint: string) {
-    return this.http.delete<T>(`${this.apiUrl}${endpoint}`);
+  patch(endpoint, data) {
+    return fetch(`${this.apiUrl}${endpoint}`, {
+      method: 'PATCH',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.getToken()}`
+      },
+      body: JSON.stringify(data)
+    }).then(res => res.json());
+  }
+
+  delete(endpoint) {
+    return fetch(`${this.apiUrl}${endpoint}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${this.getToken()}` }
+    }).then(res => res.json());
+  }
+
+  getToken() {
+    return localStorage.getItem('token') || '';
   }
 }
+
+export const apiService = new Api();

@@ -1,55 +1,88 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { ApiService } from '../../services/api.service';
+import { apiService } from '../../services/api.ts';
 
-@Component({
-  selector: 'app-home',
-  imports: [CommonModule, RouterLink, FormsModule],
-  templateUrl: './home.html',
-  styleUrl: './home.css'
-})
-export class HomeComponent implements OnInit {
-  listings: any[] = [];
-  loading = true;
-  error = '';
-
-  filters = {
-    search: '',
-    minRent: '',
-    maxRent: ''
-  };
-
-  private api = inject(ApiService);
-
-  ngOnInit() {
-    this.fetchListings();
+class Home {
+  constructor() {
+    this.listings = [];
+    this.loading = true;
+    this.error = '';
+    this.filters = {
+      search: '',
+      minRent: '',
+      maxRent: ''
+    };
+    this.init();
   }
 
-  fetchListings() {
+  async init() {
+    this.fetchListings();
+    this.setupSearch();
+  }
+
+  setupSearch() {
+    const searchBtn = document.querySelector('.search-btn');
+    if (searchBtn) {
+      searchBtn.addEventListener('click', () => {
+        this.filters.search = document.querySelector('input[name="search"]')?.value || '';
+        this.filters.minRent = document.querySelector('input[name="minRent"]')?.value || '';
+        this.filters.maxRent = document.querySelector('input[name="maxRent"]')?.value || '';
+        this.fetchListings();
+      });
+    }
+  }
+
+  async fetchListings() {
     this.loading = true;
     this.error = '';
 
-    const params = new URLSearchParams();
-    params.append('status', 'approved');
+    try {
+      const params = new URLSearchParams();
+      params.append('status', 'approved');
 
-    if (this.filters.search) params.append('search', this.filters.search);
-    if (this.filters.minRent) params.append('minRent', this.filters.minRent);
-    if (this.filters.maxRent) params.append('maxRent', this.filters.maxRent);
+      if (this.filters.search) params.append('search', this.filters.search);
+      if (this.filters.minRent) params.append('minRent', this.filters.minRent);
+      if (this.filters.maxRent) params.append('maxRent', this.filters.maxRent);
 
-    const queryString = params.toString();
-    const endpoint = queryString ? `/listings?${queryString}` : '/listings';
+      const queryString = params.toString();
+      const endpoint = queryString ? `/listings?${queryString}` : '/listings';
+      
+      const res = await apiService.get(endpoint);
+      this.listings = res || [];
+      this.renderListings();
+    } catch (err) {
+      this.error = 'Failed to load listings';
+      this.showError();
+    } finally {
+      this.loading = false;
+    }
+  }
 
-    this.api.get<any[]>(endpoint).subscribe({
-      next: (res) => {
-        this.listings = res || [];
-        this.loading = false;
-      },
-      error: () => {
-        this.error = 'Failed to load listings';
-        this.loading = false;
-      }
-    });
+  renderListings() {
+    const container = document.querySelector('.listings-container');
+    if (!container) return;
+
+    if (this.listings.length === 0) {
+      container.innerHTML = '<p>No listings available</p>';
+      return;
+    }
+
+    container.innerHTML = this.listings.map(listing => `
+      <div class="listing-item">
+        <h3>${listing.title}</h3>
+        <p><strong>₹${listing.rent}/month</strong></p>
+        <p>${listing.location}</p>
+        <p class="amenities">${listing.amenities?.join(', ') || 'No amenities'}</p>
+        <a href="/listing/${listing._id}" class="btn btn-primary">View & Send Inquiry</a>
+      </div>
+    `).join('');
+  }
+
+  showError() {
+    const errorDiv = document.querySelector('.error-message');
+    if (errorDiv) {
+      errorDiv.textContent = this.error;
+      errorDiv.style.display = 'block';
+    }
   }
 }
+
+export const home = new Home();

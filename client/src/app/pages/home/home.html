@@ -1,58 +1,17 @@
-<div class="container" style="padding: 2rem 1.5rem;">
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-    <h1 class="page-title" style="margin-bottom: 0;">Browse Student-Friendly Listings</h1>
-  </div>
+<div class="home-container">
+  <h1>Browse Listings</h1>
 
-  <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
-    <h3 style="margin-bottom: 1rem;">Search Approved Listings</h3>
-    <form (ngSubmit)="fetchListings()" class="flex-gap" style="align-items: flex-end;">
-      <div class="form-group" style="margin-bottom: 0; flex: 1;">
-        <label class="form-label">Search</label>
-        <input type="text" name="search" class="form-input" [(ngModel)]="filters.search" placeholder="Title, location, amenities...">
-      </div>
-      <div class="form-group" style="margin-bottom: 0; width: 150px;">
-        <label class="form-label">Min Rent</label>
-        <input type="number" name="minRent" class="form-input" [(ngModel)]="filters.minRent" placeholder="0">
-      </div>
-      <div class="form-group" style="margin-bottom: 0; width: 150px;">
-        <label class="form-label">Max Rent</label>
-        <input type="number" name="maxRent" class="form-input" [(ngModel)]="filters.maxRent" placeholder="Any">
-      </div>
-      <button type="submit" class="btn btn-primary" style="height: 42px;">Search</button>
-    </form>
-  </div>
-
-  <div *ngIf="loading" style="text-align: center; padding: 3rem; color: var(--text-secondary);">
-    Loading listings...
-  </div>
-
-  <div *ngIf="error" style="color: var(--danger-color); text-align: center; padding: 2rem;">
-    {{ error }}
-  </div>
-
-  <div *ngIf="!loading && !error && listings.length === 0" style="text-align: center; padding: 3rem; background: var(--surface-color); border-radius: var(--radius); border: 1px dashed var(--border-color);">
-    <p style="color: var(--text-secondary); font-size: 1.125rem;">No approved listings matched your search.</p>
-    <button (click)="filters = {search:'', minRent:'', maxRent:''}; fetchListings()" class="btn btn-primary" style="margin-top: 1rem;">Clear Filters</button>
-  </div>
-
-  <div class="listing-grid" *ngIf="!loading && !error && listings.length > 0">
-    <div *ngFor="let listing of listings" class="card">
-      <img [src]="listing.images?.[0] || 'https://placehold.co/600x400?text=No+Image'" alt="Listing" class="listing-image">
-      <div class="listing-content">
-        <h3 class="listing-title">{{ listing.title }}</h3>
-        <div class="listing-location" *ngIf="listing.location">
-          <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
-          </svg>
-          {{ listing.location }}
-        </div>
-        <div class="listing-rent">Rs {{ listing.rent }}<span style="font-size: 0.875rem; color: var(--text-secondary); font-weight: normal;"> / month</span></div>
-        <div class="flex-gap" style="margin-bottom: 1.5rem;" *ngIf="listing.amenities?.length">
-          <span *ngFor="let amenity of listing.amenities | slice:0:3" class="badge-outline">{{ amenity }}</span>
-        </div>
-        <a [routerLink]="['/listing', listing._id]" class="btn btn-primary" style="width: 100%;">View & Send Inquiry</a>
-      </div>
+  <div class="search-box">
+    <h3>Search Listings</h3>
+    <div class="search-inputs">
+      <input type="text" name="search" placeholder="Search...">
+      <input type="number" name="minRent" placeholder="Min Rent">
+      <input type="number" name="maxRent" placeholder="Max Rent">
+      <button class="search-btn btn btn-primary">Search</button>
     </div>
   </div>
+
+  <div id="error" class="error-message"></div>
+
+  <div class="listings-container"></div>
 </div>

@@ -1,42 +1,60 @@
-import { Component, inject } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
+import { apiService } from '../../services/api.ts';
+import { authService } from '../../services/auth.ts';
 
-@Component({
-  selector: 'app-login',
-  imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './login.html',
-  styleUrl: './login.css'
-})
-export class LoginComponent {
-  phone = '';
-  password = '';
-  error = '';
-
-  private api = inject(ApiService);
-  private auth = inject(AuthService);
-  private router = inject(Router);
-
-  handleLogin() {
+class Login {
+  constructor() {
+    this.phone = '';
+    this.password = '';
     this.error = '';
+    this.setupListeners();
+  }
 
-    this.api.post<{token: string, user: any}>('/auth/login', {
-      phone: this.phone,
-      password: this.password
-    }).subscribe({
-      next: (res) => {
-        this.auth.setToken(res.token);
-        this.auth.setUser(res.user);
-        // Redirect based on user role
-        const dashboard = res.user?.role === 'admin' ? '/admin-dashboard' : '/dashboard';
-        this.router.navigate([dashboard]);
-      },
-      error: (err) => {
-        this.error = err.error?.error || 'Login failed';
-      }
+  setupListeners() {
+    const form = document.querySelector('form');
+    const phoneInput = document.querySelector('input[name="phone"]');
+    const passwordInput = document.querySelector('input[name="password"]');
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.handleLogin();
     });
   }
+
+  async handleLogin() {
+    this.error = '';
+    this.phone = document.querySelector('input[name="phone"]').value;
+    this.password = document.querySelector('input[name="password"]').value;
+
+    try {
+      const res = await apiService.post('/auth/login', {
+        phone: this.phone,
+        password: this.password
+      });
+
+      if (res.error) {
+        this.showError(res.error);
+        return;
+      }
+
+      authService.setToken(res.token);
+      authService.setUser(res.user);
+      
+      // Redirect based on role
+      const dashboard = res.user?.role === 'admin' ? '/admin-dashboard' : '/dashboard';
+      window.location.href = dashboard;
+    } catch (err) {
+      this.showError('Login failed');
+    }
+  }
+
+  showError(msg) {
+    this.error = msg;
+    const errorDiv = document.querySelector('[role="alert"]');
+    if (errorDiv) {
+      errorDiv.textContent = msg;
+      errorDiv.style.display = 'block';
+    }
+  }
 }
+
+export const login = new Login();

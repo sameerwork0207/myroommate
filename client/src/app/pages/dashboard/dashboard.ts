@@ -1,71 +1,103 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink, Router } from '@angular/router';
-import { ApiService } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
+import { apiService } from '../../services/api.ts';
+import { authService } from '../../services/auth.ts';
 
-@Component({
-  selector: 'app-dashboard',
-  imports: [CommonModule, RouterLink],
-  templateUrl: './dashboard.html',
-  styleUrl: './dashboard.css'
-})
-export class DashboardComponent implements OnInit {
-  listings: any[] = [];
-  loading = true;
-  error = '';
-
-  private api = inject(ApiService);
-  authService = inject(AuthService);
-  private router = inject(Router);
-
-  get user() {
-    return this.authService.user();
+class Dashboard {
+  constructor() {
+    this.listings = [];
+    this.loading = true;
+    this.error = '';
+    this.user = authService.getUser();
+    this.init();
   }
 
-  ngOnInit() {
-    // If user is admin, redirect to admin dashboard
+  async init() {
     if (this.user?.role === 'admin') {
-      this.router.navigate(['/admin-dashboard']);
+      window.location.href = '/admin-dashboard';
       return;
     }
+    this.setupEventListeners();
     this.fetchListings();
   }
 
-  fetchListings() {
-    this.loading = true;
-    this.error = '';
-
-    const ownerId = this.user?._id;
-    const endpoint = this.user?.role === 'owner' ? `/listings?ownerId=${ownerId}` : '/listings';
-
-    this.api.get<any[]>(endpoint).subscribe({
-      next: (res) => {
-        this.listings = res || [];
-        this.loading = false;
-      },
-      error: () => {
-        this.error = 'Failed to load listings';
-        this.loading = false;
+  setupEventListeners() {
+    document.addEventListener('click', (e) => {
+      if (e.target.classList.contains('delete-btn')) {
+        const id = e.target.dataset.id;
+        this.deleteListing(id);
+      }
+      if (e.target.classList.contains('edit-btn')) {
+        const id = e.target.dataset.id;
+        window.location.href = `/listing/edit/${id}`;
+      }
+      if (e.target.classList.contains('logout-btn')) {
+        this.logout();
       }
     });
   }
 
-  deleteListing(id: string) {
-    if (confirm('Are you sure you want to delete this listing?')) {
-      this.api.delete(`/listings/${id}`).subscribe({
-        next: () => {
-          this.fetchListings();
-        },
-        error: () => {
-          alert('Failed to delete listing');
-        }
-      });
+  async fetchListings() {
+    this.loading = true;
+    this.error = '';
+
+    try {
+      const ownerId = this.user?._id;
+      const endpoint = `/listings?ownerId=${ownerId}`;
+      const res = await apiService.get(endpoint);
+      
+      this.listings = res || [];
+      this.renderListings();
+    } catch (err) {
+      this.error = 'Failed to load listings';
+      this.showError();
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  renderListings() {
+    const container = document.querySelector('.listings-grid');
+    if (!container) return;
+
+    if (this.listings.length === 0) {
+      container.innerHTML = '<p>No listings yet.</p>';
+      return;
+    }
+
+    container.innerHTML = this.listings.map(listing => `
+      <div class="listing-card">
+        <h3>${listing.title}</h3>
+        <p>₹${listing.rent}/month</p>
+        <p>${listing.location}</p>
+        <div class="actions">
+          <button class="edit-btn" data-id="${listing._id}">Edit</button>
+          <button class="delete-btn" data-id="${listing._id}">Delete</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  deleteListing(id) {
+    if (!confirm('Delete this listing?')) return;
+
+    apiService.delete(`/listings/${id}`).then(() => {
+      this.fetchListings();
+    }).catch(() => {
+      alert('Failed to delete');
+    });
+  }
+
+  showError() {
+    const errorDiv = document.querySelector('.error-message');
+    if (errorDiv) {
+      errorDiv.textContent = this.error;
+      errorDiv.style.display = 'block';
     }
   }
 
   logout() {
-    this.authService.logout();
-    this.router.navigate(['/']);
+    authService.logout();
+    window.location.href = '/';
   }
 }
+
+export const dashboard = new Dashboard();
